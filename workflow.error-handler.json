@@ -1,0 +1,77 @@
+{
+  "name": "AI Lead Qualifier — Error Handler",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "8d3d632849",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SLACK_WEBHOOK_URL }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: '🚨 n8n workflow FAILED: ' + ($json.workflow?.name || 'unknown') + '\\nNode: ' + ($json.execution?.lastNodeExecuted || '?') + '\\nError: ' + ($json.execution?.error?.message || 'see n8n') }) }}",
+        "options": {}
+      },
+      "id": "22b8c48855",
+      "name": "Notify Slack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        -80
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $env.NOTIFY_EMAIL }}",
+        "toEmail": "={{ $env.NOTIFY_EMAIL }}",
+        "subject": "=🚨 n8n workflow failed: {{ $json.workflow?.name }}",
+        "emailFormat": "text",
+        "text": "=Workflow: {{ $json.workflow?.name }}\nNode: {{ $json.execution?.lastNodeExecuted }}\nError: {{ $json.execution?.error?.message }}\nWhen: {{ $now }}",
+        "options": {}
+      },
+      "id": "e663f88e21",
+      "name": "Notify Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        240,
+        80
+      ],
+      "disabled": true,
+      "webhookId": "0eada24a-97eb-4c9a-a93c-594df0465037"
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Notify Slack",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Notify Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {}
+}

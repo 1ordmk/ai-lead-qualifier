@@ -1,0 +1,56 @@
+# Self-hosted n8n — local development stack
+#
+#   Start:   docker compose up -d
+#   Logs:    docker compose logs -f
+#   Stop:    docker compose down          # data is kept in the named volume
+#   Update:  docker compose pull && docker compose up -d
+#   Editor:  http://localhost:5678
+#
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: n8n
+    restart: unless-stopped
+    # Lets the container reach services on your Mac (e.g. Ollama on :11434).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      # Bound to localhost only — not exposed to the rest of your network.
+      - "127.0.0.1:5678:5678"
+    environment:
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - N8N_EDITOR_BASE_URL=http://localhost:5678
+      - WEBHOOK_URL=http://localhost:5678/
+      # Pinned encryption key (from .env) so stored credentials survive a volume reset.
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
+      # Timezone for Schedule / Cron triggers (override in .env).
+      - GENERIC_TIMEZONE=${GENERIC_TIMEZONE:-UTC}
+      - TZ=${GENERIC_TIMEZONE:-UTC}
+      # Modern task-runner execution model (removes the startup deprecation warning).
+      - N8N_RUNNERS_ENABLED=true
+      # Allow login over http on localhost without a secure-cookie block.
+      - N8N_SECURE_COOKIE=false
+      # Quieter local dev: no telemetry / personalization survey.
+      - N8N_DIAGNOSTICS_ENABLED=false
+      - N8N_PERSONALIZATION_ENABLED=false
+      # Allow nodes/expressions to read these env vars, so secrets stay in .env
+      # (gitignored) instead of being baked into workflow.json.
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+      - SLACK_WEBHOOK_URL=${SLACK_WEBHOOK_URL:-}
+      - NOTIFY_EMAIL=${NOTIFY_EMAIL:-}
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      - GOOGLE_SHEET_ID=${GOOGLE_SHEET_ID:-}
+    volumes:
+      - n8n_data:/home/node/.n8n
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5678/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+
+volumes:
+  n8n_data:
+    name: letsgo_n8n_data

@@ -1,0 +1,32 @@
+{
+  "type": "object",
+  "properties": {
+    "score": {
+      "type": "integer",
+      "description": "0-100 fit score against the ICP. Higher = better fit + stronger intent."
+    },
+    "tier": {
+      "type": "string",
+      "enum": ["hot", "warm", "cold"],
+      "description": "hot = score >= 70, warm = 40-69, cold < 40. (The workflow re-derives this from score, but return your best judgment.)"
+    },
+    "reasoning": {
+      "type": "string",
+      "description": "2-3 sentences justifying the score, specific to this lead."
+    },
+    "suggested_owner": {
+      "type": "string",
+      "description": "Who should handle it, e.g. 'Founder', 'SDR / nurture sequence', or 'No human - auto-archive'."
+    },
+    "personalized_opening_line": {
+      "type": "string",
+      "description": "One warm, specific sentence to open a reply email, referencing something concrete about their company or message. No greeting, no signature."
+    },
+    "key_signals": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "3-5 short phrases citing the concrete signals used to score this lead."
+    }
+  },
+  "required": ["score", "tier", "reasoning", "suggested_owner", "personalized_opening_line", "key_signals"]
+}

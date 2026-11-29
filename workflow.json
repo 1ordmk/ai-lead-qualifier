@@ -1,0 +1,603 @@
+{
+  "name": "AI Lead Qualifier & Router",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead-intake",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "0102be7158",
+      "name": "Lead Intake",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "d0951b73-04c2-4ed2-867f-6ce72d035605"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "/**\n * n8n Code node — \"Extract Lead\"\n * Mode: Run Once for Each Item\n *\n * Input : raw lead. Works for BOTH the Form Trigger (fields at top level)\n *         and the Webhook node (fields arrive under $json.body).\n * Output: normalized lead + email domain + company_url + personal-inbox flag.\n */\nconst FREE = new Set([\n  'gmail.com', 'googlemail.com', 'yahoo.com', 'ymail.com', 'outlook.com', 'hotmail.com',\n  'live.com', 'msn.com', 'icloud.com', 'me.com', 'aol.com', 'proton.me', 'protonmail.com',\n  'pm.me', 'gmx.com', 'mail.com', 'zoho.com', 'yandex.com',\n]);\n\n// Form Trigger puts fields at the top level; Webhook puts them under .body.\nconst f = $json.body ?? $json;\n\nconst pick = (...keys) => {\n  for (const k of keys) {\n    if (f[k] !== undefined && f[k] !== null && String(f[k]).trim() !== '') return String(f[k]).trim();\n  }\n  return '';\n};\n\nconst name          = pick('Name', 'name', 'full_name');\nconst email         = pick('Work Email', 'email', 'work_email', 'Email').toLowerCase();\nconst message       = pick('Message', 'message', 'notes');\nconst intended_tier = pick('intended_tier').toLowerCase(); // test-only hint; ignored in production\nlet   website       = pick('Company Website', 'company_website', 'website', 'Website');\n\nconst at = email.indexOf('@');\nconst domain = at >= 0 ? email.slice(at + 1) : '';\nconst is_personal_email = domain ? FREE.has(domain) : true;\n\nconst normalizeUrl = (u) => {\n  if (!u) return '';\n  if (!/^https?:\\/\\//i.test(u)) u = 'https://' + u;\n  return u.replace(/\\/+$/, '');\n};\n\n// Prefer an explicitly provided website; otherwise derive from a business email domain.\nlet company_url = normalizeUrl(website);\nif (!company_url && domain && !is_personal_email) company_url = 'https://' + domain;\n\nreturn { name, email, domain, company_url, is_personal_email, message, intended_tier };\n"
+      },
+      "id": "6335e0e441",
+      "name": "Extract Lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.company_url }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "00ffa212d1",
+      "name": "Fetch Homepage",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        400,
+        300
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "/**\n * n8n Code node — \"Truncate HTML\"\n * Mode: Run Once for Each Item\n *\n * Input : homepage HTTP response ($json) + lead fields from the \"Extract Lead\" node.\n * Output: lead fields + company_text (plain text, capped to control LLM cost).\n */\nconst MAX_CHARS = 4000;\n\n// The HTTP node replaces the item with its response, so re-attach the lead fields.\nconst lead = $('Extract Lead').item.json;\n\n// The homepage body can land in a few shapes depending on the response format.\nlet html = '';\nif (typeof $json === 'string') html = $json;\nelse if (typeof $json.data === 'string') html = $json.data;\nelse if (typeof $json.body === 'string') html = $json.body;\n\nconst company_text = html\n  .replace(/<script[\\s\\S]*?<\\/script>/gi, ' ')\n  .replace(/<style[\\s\\S]*?<\\/style>/gi, ' ')\n  .replace(/<!--[\\s\\S]*?-->/g, ' ')\n  .replace(/<[^>]+>/g, ' ')\n  .replace(/&nbsp;/g, ' ')\n  .replace(/&amp;/g, '&')\n  .replace(/\\s+/g, ' ')\n  .trim()\n  .slice(0, MAX_CHARS);\n\nreturn {\n  ...lead,\n  company_text,\n  company_text_chars: company_text.length,\n  homepage_ok: company_text.length > 0,\n};\n"
+      },
+      "id": "92e7910780",
+      "name": "Truncate HTML",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "model": "llama3.1:latest",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "85d7173754",
+      "name": "Summarizer Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        600,
+        520
+      ],
+      "credentials": {
+        "ollamaApi": {
+          "id": "GnraxF5fgswoRWAB",
+          "name": "Ollama (local)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Summarize this company homepage for a sales rep in 2-3 sentences: what they do, who they serve, and any signals of size or tooling. If the text is empty or has no real company info, reply exactly: No public website found.\n\nHOMEPAGE TEXT:\n{{ $json.company_text }}"
+      },
+      "id": "36fe7e5e47",
+      "name": "Summarize Company",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        800,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "model": "gpt-oss:20b",
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "id": "a9a8e498f3",
+      "name": "Qualifier Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        520
+      ],
+      "credentials": {
+        "ollamaApi": {
+          "id": "GnraxF5fgswoRWAB",
+          "name": "Ollama (local)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"score\": {\n      \"type\": \"integer\",\n      \"description\": \"0-100 fit score against the ICP. Higher = better fit + stronger intent.\"\n    },\n    \"tier\": {\n      \"type\": \"string\",\n      \"enum\": [\"hot\", \"warm\", \"cold\"],\n      \"description\": \"hot = score >= 70, warm = 40-69, cold < 40. (The workflow re-derives this from score, but return your best judgment.)\"\n    },\n    \"reasoning\": {\n      \"type\": \"string\",\n      \"description\": \"2-3 sentences justifying the score, specific to this lead.\"\n    },\n    \"suggested_owner\": {\n      \"type\": \"string\",\n      \"description\": \"Who should handle it, e.g. 'Founder', 'SDR / nurture sequence', or 'No human - auto-archive'.\"\n    },\n    \"personalized_opening_line\": {\n      \"type\": \"string\",\n      \"description\": \"One warm, specific sentence to open a reply email, referencing something concrete about their company or message. No greeting, no signature.\"\n    },\n    \"key_signals\": {\n      \"type\": \"array\",\n      \"items\": { \"type\": \"string\" },\n      \"description\": \"3-5 short phrases citing the concrete signals used to score this lead.\"\n    }\n  },\n  \"required\": [\"score\", \"tier\", \"reasoning\", \"suggested_owner\", \"personalized_opening_line\", \"key_signals\"]\n}\n"
+      },
+      "id": "6f48051a1a",
+      "name": "Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        1160,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=# AI Lead Qualifier — System Prompt\n\nYou are the lead-qualification engine for an **n8n automation freelancer**. Score each inbound\nlead on how well it fits the freelancer's Ideal Client Profile (ICP), then produce routing and\noutreach guidance.\n\n## Ideal Client Profile  — EDIT THIS BLOCK to match your real targets\n\nGreat-fit clients are **small-to-mid B2B service businesses — especially marketing, creative, and\nrecruiting agencies (about 5–50 employees) in the US, UK, Canada, or Australia**, with DTC\ne-commerce brands as an adjacent fit. The strongest leads:\n\n- run on tools like a CRM, Slack, Google Sheets, email, and ad platforms;\n- have **repetitive, manual operations** (client reporting, lead routing, onboarding, data entry) worth automating;\n- are **not staffed to build automation themselves**, so they hire it out;\n- show **intent + budget + timeline** (\"we need this\", \"budget approved\", \"want to start soon\").\n\nPoor-fit / disqualified: students, job-seekers, hobbyists, personal side-projects, free-email\naddresses with no company behind them, direct competitors, and very large enterprises unlikely to\nhire a solo freelancer.\n\n## Scoring rubric\n\nScore 0–100 on overall ICP fit, weighing in order: (1) stated need / intent, (2) how well the\nbusiness type matches the ICP, (3) signals of budget or urgency, (4) legitimacy (real business\nemail + real website). Map the score to a tier:\n\n- **hot**  — score ≥ 70  (clear fit + intent/budget; notify a human now)\n- **warm** — score 40–69 (plausible fit; needs nurture)\n- **cold** — score < 40  (poor fit or no intent)\n\n## Output rules\n\nReturn a single JSON object matching the provided schema. Be concrete and specific to THIS lead —\nnever generic. In `personalized_opening_line`, reference something real about their company or\nmessage. In `key_signals`, cite the actual signals you used (3–5 short phrases).\n\n\n## LEAD TO QUALIFY\n- Name: {{ $('Extract Lead').item.json.name }}\n- Work email: {{ $('Extract Lead').item.json.email }}\n- Email domain: {{ $('Extract Lead').item.json.domain }}\n- Personal inbox: {{ $('Extract Lead').item.json.is_personal_email }}\n- Company URL: {{ $('Extract Lead').item.json.company_url }}\n- Company summary (from homepage): {{ $('Summarize Company').item.json.text }}\n- Their message: {{ $('Extract Lead').item.json.message }}\n\nReturn ONLY the JSON object.",
+        "hasOutputParser": true
+      },
+      "id": "2ab305d3a5",
+      "name": "Qualify Lead",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        1000,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "/**\n * n8n Code node — \"Assemble & Normalize\"\n * Mode: Run Once for Each Item\n *\n * Merges the lead fields + homepage summary + qualifier output into one flat object,\n * and RE-DERIVES `tier` from `score` so routing can never disagree with the score.\n * Input: the qualifier chain output ($json.output = parsed JSON).\n */\nconst lead    = $('Extract Lead').item.json;\nconst summary = $('Summarize Company').item.json.text || '';\nconst q       = $json.output || {};\n\nlet score = Number(q.score);\nif (!Number.isFinite(score)) score = 0;\nscore = Math.max(0, Math.min(100, Math.round(score)));\n\n// Canonical tier from score — this is what the Switch routes on.\nconst tier = score >= 70 ? 'hot' : score >= 40 ? 'warm' : 'cold';\n\nreturn {\n  name: lead.name,\n  email: lead.email,\n  domain: lead.domain,\n  company_url: lead.company_url,\n  is_personal_email: lead.is_personal_email,\n  message: lead.message,\n  company_summary: summary,\n  score,\n  tier,\n  reasoning: q.reasoning || '',\n  suggested_owner: q.suggested_owner || '',\n  personalized_opening_line: q.personalized_opening_line || '',\n  key_signals: Array.isArray(q.key_signals) ? q.key_signals : [],\n  qualified_at: new Date().toISOString(),\n};\n"
+      },
+      "id": "da54d2e47f",
+      "name": "Assemble & Normalize",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "87e7a4eeeb",
+                    "leftValue": "={{ $json.tier }}",
+                    "rightValue": "hot",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "hot"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "8e0cf15290",
+                    "leftValue": "={{ $json.tier }}",
+                    "rightValue": "warm",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "warm"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "b90cf9bf14",
+                    "leftValue": "={{ $json.tier }}",
+                    "rightValue": "cold",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "cold"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "719e71b46f",
+      "name": "Route by Tier",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1440,
+        300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "fc64bb210e",
+      "name": "→ HOT branch",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1640,
+        120
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "d2dfeea4a5",
+      "name": "→ WARM branch",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1640,
+        320
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "897586ea38",
+      "name": "→ COLD branch",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1640,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SLACK_WEBHOOK_URL }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: '🔥 HOT lead — ' + $json.name + ' <' + $json.email + '> (score ' + $json.score + ')\\n' + $json.reasoning + '\\n• Owner: ' + $json.suggested_owner + '\\n• Opener: ' + $json.personalized_opening_line }) }}",
+        "options": {}
+      },
+      "id": "1358acffbc",
+      "name": "Slack Alert (HOT)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1880,
+        20
+      ],
+      "disabled": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        }
+      },
+      "id": "88dfbe8d8c",
+      "name": "Sheets: HOT",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1880,
+        120
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $env.NOTIFY_EMAIL }}",
+        "toEmail": "={{ $json.email }}",
+        "subject": "=Quick note on your message, {{ $json.name }}",
+        "emailFormat": "text",
+        "text": "=Hi {{ $json.name }},\n\n{{ $json.personalized_opening_line }}\n\nI help teams like yours automate the manual, repetitive parts of the workflow so your people can focus on higher-value work. If you're open to it, I'd love to show you a short example tailored to your setup.\n\nWould a quick call this week work?\n\nBest,\nYour Name\n\n— Sent automatically because your inquiry looked like a strong fit. Reply STOP to opt out.",
+        "options": {}
+      },
+      "id": "7d5575b97e",
+      "name": "Auto-reply (HOT)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1880,
+        220
+      ],
+      "disabled": true,
+      "webhookId": "9a1c9118-a76e-4c94-8106-80cd9e627726"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        }
+      },
+      "id": "1a08d01390",
+      "name": "Sheets: WARM",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1880,
+        340
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $env.NOTIFY_EMAIL }}",
+        "toEmail": "={{ $json.email }}",
+        "subject": "=Quick note on your message, {{ $json.name }}",
+        "emailFormat": "text",
+        "text": "=Hi {{ $json.name }},\n\n{{ $json.personalized_opening_line }}\n\nI help teams like yours automate the manual, repetitive parts of the workflow so your people can focus on higher-value work. If you're open to it, I'd love to show you a short example tailored to your setup.\n\nWould a quick call this week work?\n\nBest,\nYour Name\n\n— Sent automatically because your inquiry looked like a strong fit. Reply STOP to opt out.",
+        "options": {}
+      },
+      "id": "6db24c08ef",
+      "name": "Auto-reply (WARM)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1880,
+        440
+      ],
+      "disabled": true,
+      "webhookId": "da5d72ce-b484-44b9-9a42-9034ba5ba1ab"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        }
+      },
+      "id": "32d3884f79",
+      "name": "Sheets: COLD",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1880,
+        520
+      ],
+      "disabled": true
+    }
+  ],
+  "connections": {
+    "Lead Intake": {
+      "main": [
+        [
+          {
+            "node": "Extract Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Lead": {
+      "main": [
+        [
+          {
+            "node": "Fetch Homepage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Homepage": {
+      "main": [
+        [
+          {
+            "node": "Truncate HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Truncate HTML": {
+      "main": [
+        [
+          {
+            "node": "Summarize Company",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarizer Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Summarize Company",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize Company": {
+      "main": [
+        [
+          {
+            "node": "Qualify Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qualifier Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Qualify Lead",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Qualify Lead",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qualify Lead": {
+      "main": [
+        [
+          {
+            "node": "Assemble & Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assemble & Normalize": {
+      "main": [
+        [
+          {
+            "node": "Route by Tier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Tier": {
+      "main": [
+        [
+          {
+            "node": "→ HOT branch",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "→ WARM branch",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "→ COLD branch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "→ HOT branch": {
+      "main": [
+        [
+          {
+            "node": "Slack Alert (HOT)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Sheets: HOT",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Auto-reply (HOT)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "→ WARM branch": {
+      "main": [
+        [
+          {
+            "node": "Sheets: WARM",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Auto-reply (WARM)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "→ COLD branch": {
+      "main": [
+        [
+          {
+            "node": "Sheets: COLD",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all",
+    "errorWorkflow": "{{YOUR_ERROR_WORKFLOW_ID}}"
+  },
+  "meta": {}
+}

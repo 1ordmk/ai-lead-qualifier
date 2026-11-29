@@ -1,0 +1,32 @@
+[
+  {
+    "_note": "HOT — clear ICP fit, explicit budget and timeline. Run: bash test/send-test-lead.sh 0",
+    "name": "Alex Rivera",
+    "email": "alex@example.com",
+    "website": "https://example.com",
+    "message": "I run a ~30-person B2B digital marketing agency. We're drowning in manual client reporting and routing inbound leads by hand across our CRM, Slack and Google Sheets. Budget is approved and we want this automated within the next two weeks."
+  },
+  {
+    "_expected_tier": "hot",
+    "_safety": "All fixtures use IANA-reserved domains (example.com/.org/.net) so enabled action nodes can never email a real person.",
+    "name": "Jordan Blake",
+    "email": "jordan@example.com",
+    "website": "https://example.com",
+    "message": "We're a 25-person B2B marketing agency drowning in manual client reporting and lead routing across our CRM, Slack and Google Sheets. Budget is approved and we want to start within two weeks."
+  },
+  {
+    "_expected_tier": "warm",
+    "name": "Casey Lin",
+    "email": "casey@example.org",
+    "website": "https://example.org",
+    "message": "We're a small DTC e-commerce brand (about 8 people). Curious whether automation could cut down our manual order-status emails. Not sure about budget or timeline yet."
+  },
+  {
+    "_expected_tier": "cold",
+    "_note": "No website + no stated need. To also exercise the free-inbox branch in src/01-extract-domain.js, swap this to a consumer domain (e.g. gmail.com) in your LOCAL copy only.",
+    "name": "Sam Rivers",
+    "email": "sam.rivers@example.net",
+    "website": "",
+    "message": "Hi! I'm a student learning about automation tools for a class project. Could you explain how this works?"
+  }
+]
