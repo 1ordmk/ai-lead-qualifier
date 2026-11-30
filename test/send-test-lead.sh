@@ -2,7 +2,7 @@
 #
 # Post the sample leads to the live workflow webhook and print the qualification result.
 #
-#   bash test/send-test-lead.sh         # send all 3 sample leads
+#   bash test/send-test-lead.sh         # send every lead in test/sample-leads.json
 #   bash test/send-test-lead.sh 0       # send only lead index 0 (the HOT one)
 #
 # Requires: the "AI Lead Qualifier & Router" workflow to be ACTIVE in n8n.

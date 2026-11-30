@@ -41,6 +41,10 @@ outreach/
 *leads*.csv
 !test/sample-leads.json
 
+# ── Private notes (not for the public repo) ───────────────────────────────
+INTERVIEW-PREP.md
+INTERVIEW-PREP.pdf
+
 # ── Local recordings / scratch ────────────────────────────────────────────
 *.mov
 *.mp4

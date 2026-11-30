@@ -67,7 +67,7 @@
     },
     {
       "parameters": {
-        "model": "llama3.1:latest",
+        "model": "llama3.1:8b",
         "options": {
           "temperature": 0.2
         }
@@ -103,7 +103,7 @@
     },
     {
       "parameters": {
-        "model": "gpt-oss:20b",
+        "model": "llama3.1:8b",
         "options": {
           "temperature": 0.1
         }
