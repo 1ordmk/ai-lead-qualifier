@@ -334,7 +334,7 @@
         "toEmail": "={{ $json.email }}",
         "subject": "=Quick note on your message, {{ $json.name }}",
         "emailFormat": "text",
-        "text": "=Hi {{ $json.name }},\n\n{{ $json.personalized_opening_line }}\n\nI help teams like yours automate the manual, repetitive parts of the workflow so your people can focus on higher-value work. If you're open to it, I'd love to show you a short example tailored to your setup.\n\nWould a quick call this week work?\n\nBest,\nYour Name\n\n— Sent automatically because your inquiry looked like a strong fit. Reply STOP to opt out.",
+        "text": "=Hi {{ $json.name }},\n\n{{ $json.personalized_opening_line }}\n\nI help teams like yours automate the manual, repetitive parts of the workflow so your people can focus on higher-value work. If you're open to it, I'd love to show you a short example tailored to your setup.\n\nWould a quick call this week work?\n\nBest,\nMuhammad Mustafa\n\n— Sent automatically because your inquiry looked like a strong fit. Reply STOP to opt out.",
         "options": {}
       },
       "id": "7d5575b97e",
@@ -373,7 +373,7 @@
         "toEmail": "={{ $json.email }}",
         "subject": "=Quick note on your message, {{ $json.name }}",
         "emailFormat": "text",
-        "text": "=Hi {{ $json.name }},\n\n{{ $json.personalized_opening_line }}\n\nI help teams like yours automate the manual, repetitive parts of the workflow so your people can focus on higher-value work. If you're open to it, I'd love to show you a short example tailored to your setup.\n\nWould a quick call this week work?\n\nBest,\nYour Name\n\n— Sent automatically because your inquiry looked like a strong fit. Reply STOP to opt out.",
+        "text": "=Hi {{ $json.name }},\n\n{{ $json.personalized_opening_line }}\n\nI help teams like yours automate the manual, repetitive parts of the workflow so your people can focus on higher-value work. If you're open to it, I'd love to show you a short example tailored to your setup.\n\nWould a quick call this week work?\n\nBest,\nMuhammad Mustafa\n\n— Sent automatically because your inquiry looked like a strong fit. Reply STOP to opt out.",
         "options": {}
       },
       "id": "6db24c08ef",

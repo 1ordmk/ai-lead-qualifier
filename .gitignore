@@ -50,3 +50,6 @@ INTERVIEW-PREP.pdf
 *.mp4
 scratch/
 tmp/
+
+# Local workflow backups (not for the repo)
+.workflow-backups-*/

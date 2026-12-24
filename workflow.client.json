@@ -383,7 +383,7 @@
         "toEmail": "={{ $env.NOTIFY_EMAIL }}",
         "subject": "=[DRAFT — review & send] {{ $json.tier.toUpperCase() }} lead: {{ $json.name }} (score {{ $json.score }})",
         "emailFormat": "text",
-        "text": "=REVIEW THIS DRAFT, THEN SEND IT TO THE LEAD YOURSELF.\n\nLead   : {{ $json.name }} <{{ $json.email }}>\nCompany: {{ $json.company_url }}\nScore  : {{ $json.score }} ({{ $json.tier }})\nWhy    : {{ $json.reasoning }}\nSignals: {{ $json.key_signals }}\n\n--- SUGGESTED REPLY ---\nSubject: Quick note on your message, {{ $json.name }}\n\nHi {{ $json.name }},\n\n{{ $json.personalized_opening_line }}\n\nI'd love to show you a short example tailored to your setup. Would a quick call this week work?\n\nBest,\nYour Name",
+        "text": "=REVIEW THIS DRAFT, THEN SEND IT TO THE LEAD YOURSELF.\n\nLead   : {{ $json.name }} <{{ $json.email }}>\nCompany: {{ $json.company_url }}\nScore  : {{ $json.score }} ({{ $json.tier }})\nWhy    : {{ $json.reasoning }}\nSignals: {{ $json.key_signals }}\n\n--- SUGGESTED REPLY ---\nSubject: Quick note on your message, {{ $json.name }}\n\nHi {{ $json.name }},\n\n{{ $json.personalized_opening_line }}\n\nI'd love to show you a short example tailored to your setup. Would a quick call this week work?\n\nBest,\nMuhammad Mustafa",
         "options": {}
       },
       "id": "76e1c480ad",
@@ -402,7 +402,7 @@
         "toEmail": "={{ $json.email }}",
         "subject": "=Quick note on your message, {{ $json.name }}",
         "emailFormat": "text",
-        "text": "=Hi {{ $json.name }},\n\n{{ $json.personalized_opening_line }}\n\nI'd love to show you a short example tailored to your setup. Would a quick call this week work?\n\nBest,\nYour Name",
+        "text": "=Hi {{ $json.name }},\n\n{{ $json.personalized_opening_line }}\n\nI'd love to show you a short example tailored to your setup. Would a quick call this week work?\n\nBest,\nMuhammad Mustafa",
         "options": {}
       },
       "id": "db0170c439",
@@ -453,7 +453,7 @@
         "toEmail": "={{ $env.NOTIFY_EMAIL }}",
         "subject": "=[DRAFT — review & send] {{ $json.tier.toUpperCase() }} lead: {{ $json.name }} (score {{ $json.score }})",
         "emailFormat": "text",
-        "text": "=REVIEW THIS DRAFT, THEN SEND IT TO THE LEAD YOURSELF.\n\nLead   : {{ $json.name }} <{{ $json.email }}>\nCompany: {{ $json.company_url }}\nScore  : {{ $json.score }} ({{ $json.tier }})\nWhy    : {{ $json.reasoning }}\nSignals: {{ $json.key_signals }}\n\n--- SUGGESTED REPLY ---\nSubject: Quick note on your message, {{ $json.name }}\n\nHi {{ $json.name }},\n\n{{ $json.personalized_opening_line }}\n\nI'd love to show you a short example tailored to your setup. Would a quick call this week work?\n\nBest,\nYour Name",
+        "text": "=REVIEW THIS DRAFT, THEN SEND IT TO THE LEAD YOURSELF.\n\nLead   : {{ $json.name }} <{{ $json.email }}>\nCompany: {{ $json.company_url }}\nScore  : {{ $json.score }} ({{ $json.tier }})\nWhy    : {{ $json.reasoning }}\nSignals: {{ $json.key_signals }}\n\n--- SUGGESTED REPLY ---\nSubject: Quick note on your message, {{ $json.name }}\n\nHi {{ $json.name }},\n\n{{ $json.personalized_opening_line }}\n\nI'd love to show you a short example tailored to your setup. Would a quick call this week work?\n\nBest,\nMuhammad Mustafa",
         "options": {}
       },
       "id": "8ad46bee24",
@@ -472,7 +472,7 @@
         "toEmail": "={{ $json.email }}",
         "subject": "=Quick note on your message, {{ $json.name }}",
         "emailFormat": "text",
-        "text": "=Hi {{ $json.name }},\n\n{{ $json.personalized_opening_line }}\n\nI'd love to show you a short example tailored to your setup. Would a quick call this week work?\n\nBest,\nYour Name",
+        "text": "=Hi {{ $json.name }},\n\n{{ $json.personalized_opening_line }}\n\nI'd love to show you a short example tailored to your setup. Would a quick call this week work?\n\nBest,\nMuhammad Mustafa",
         "options": {}
       },
       "id": "be0d96a067",
